@@ -742,7 +742,7 @@ html,body{margin:0;height:100%;font:16px/1.45 -apple-system,"Apple SD Gothic Neo
   <div id="txAddr" style="font-size:20px;font-weight:700;line-height:1.35;word-break:break-all;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"></div>
   <div class="row"><button class="btn pri" id="txDidi" style="flex:1 1 100%">주소 복사하고 디디 열기</button></div>
   <p class="coord" style="margin:8px 2px 0">디디가 열리면 출발지는 현재 위치로 자동으로 잡혀요. 목적지 칸을 길게 눌러 <b>붙여넣기</b>만 하면 돼요.</p>
-  <div class="row"><button class="btn" id="txAmap">가오더로 열기 (목적지 자동)</button><button class="btn" id="txShow">기사님께 보여주기</button></div>
+  <div class="row"><button class="btn" id="txAmap">가오더에서 주소로 찾기</button><button class="btn" id="txShow">기사님께 보여주기</button></div>
   <div class="row"><button class="btn" data-close>닫기</button></div>
 </div></div>
 <div id="bigAddr" class="big" hidden><div id="bigTxt"></div><div style="font-size:15px;opacity:.7;margin-top:18px">请送我到这个地址，谢谢 · 화면을 누르면 닫혀요</div></div>
@@ -918,9 +918,12 @@ addEventListener('resize',()=>setSheet(sheetState));setSheet('min');
 /* ---------- 편집 창 ---------- */
 function linksFor(lat,lng,name,addr){
   const g=w2g(lat,lng),n=encodeURIComponent(name||'장소');
-  return `<a href="https://uri.amap.com/marker?position=${g[1].toFixed(6)},${g[0].toFixed(6)}&name=${n}&callnative=1" target="_blank" rel="noopener">가오더로 길찾기</a>`+
+  if(addr){const q=encodeURIComponent(addr);
+    return `<a href="https://uri.amap.com/search?keyword=${q}&callnative=1" target="_blank" rel="noopener">가오더 (주소로 찾기)</a>`+
+      `<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">구글 지도 (주소로 찾기)</a>`+
+      `<a href="#" data-copy="${esc(addr)}">중국어 주소 복사</a>`;}
+  return `<a href="https://uri.amap.com/marker?position=${g[1].toFixed(6)},${g[0].toFixed(6)}&name=${n}&callnative=1" target="_blank" rel="noopener">가오더로 보기</a>`+
     `<a href="https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">구글 지도</a>`+
-    (addr?`<a href="#" data-copy="${esc(addr)}">중국어 주소 복사</a><a href="https://uri.amap.com/search?keyword=${encodeURIComponent(addr)}&callnative=1" target="_blank" rel="noopener">가오더에서 주소 검색</a>`:'')+
     `<a href="#" data-copy="${lat.toFixed(6)},${lng.toFixed(6)}">좌표 복사</a>`;
 }
 function openEdit(p,newPos){
@@ -955,7 +958,7 @@ $('eDel').onclick=()=>{
   S.places=S.places.filter(x=>x!==editing);save();drawPins();closeM();toast('삭제했어요');
 };
 $('eCancel').onclick=()=>closeM();
-$('eMove').onclick=()=>{const c=map.getCenter(),w=fromV(c.lat,c.lng);draft=[w[0],w[1]];$('eCoord').textContent=`위도 ${w[0].toFixed(6)}, 경도 ${w[1].toFixed(6)} · 저장을 누르면 반영돼요`;$('eLinks').innerHTML=linksFor(w[0],w[1],$('eName').value)};
+$('eMove').onclick=()=>{const c=map.getCenter(),w=fromV(c.lat,c.lng);draft=[w[0],w[1]];$('eCoord').textContent=`위도 ${w[0].toFixed(6)}, 경도 ${w[1].toFixed(6)} · 저장을 누르면 반영돼요`;$('eLinks').innerHTML=linksFor(w[0],w[1],$('eName').value,editing&&editing.addr)};
 function closeM(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))}
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))closeM()}));
 
@@ -1047,7 +1050,7 @@ function copyNow(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){n
 $('txDidi').onclick=()=>{const p=window._tx;if(!p)return;copyNow(p.addr||p.name);toast('주소를 복사했어요. 디디 목적지 칸에 붙여넣으세요',4000);
   const t0=Date.now();setTimeout(()=>{if(document.visibilityState==='visible'&&Date.now()-t0<2600)toast('디디 앱이 안 열리면 앱스토어에서 "DiDi"(중국 본토용)를 설치하거나 알리페이·위챗 안의 디디를 쓰세요. 주소는 이미 복사돼 있어요.',7000)},2000);
   location.href='diditaxi://'};
-$('txAmap').onclick=()=>{const p=window._tx;if(!p)return;const g=w2g(p.lat,p.lng);window.open(`https://uri.amap.com/navigation?to=${g[1].toFixed(6)},${g[0].toFixed(6)},${encodeURIComponent(p.name)}&mode=car&callnative=1`,'_blank')};
+$('txAmap').onclick=()=>{const p=window._tx;if(!p)return;if(p.addr){window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(p.addr)}&callnative=1`,'_blank');return}const g=w2g(p.lat,p.lng);window.open(`https://uri.amap.com/navigation?to=${g[1].toFixed(6)},${g[0].toFixed(6)},${encodeURIComponent(p.name)}&mode=car&callnative=1`,'_blank')};
 $('txShow').onclick=()=>{const p=window._tx;if(!p)return;closeM();$('bigTxt').textContent=p.addr||p.name;$('bigAddr').hidden=false};
 $('bigAddr').onclick=()=>{$('bigAddr').hidden=true};
 const DATE={'12/8(화)':'2026-12-08','12/9(수)':'2026-12-09','12/10(목)':'2026-12-10'};
