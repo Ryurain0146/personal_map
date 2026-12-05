@@ -716,6 +716,14 @@ html,body{margin:0;height:100%;font:16px/1.45 -apple-system,"Apple SD Gothic Neo
 .tm{font-variant-numeric:tabular-nums;color:var(--main);font-weight:700;font-size:13px}
 @media(prefers-color-scheme:dark){.tm{color:#7fd1c4}}
 .chip.day{font-weight:700}
+.agent{position:fixed;z-index:550;left:10px;right:10px;top:calc(64px + env(safe-area-inset-top));background:var(--main);color:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 4px 14px #0004;display:flex;gap:8px;align-items:center}
+.agent[hidden]{display:none}.agent .tx{flex:1;min-width:0;font-size:14px;line-height:1.35}.agent b{font-size:15px}.agent small{opacity:.8}
+.agent button{flex:none;border:0;border-radius:20px;height:40px;padding:0 14px;font-weight:700;font-size:14px;background:#ffcf33;color:#14201f}
+.agent .x{background:transparent;color:#fff;padding:0 6px;font-size:18px}
+.leg{display:flex;align-items:center;gap:8px;padding:2px 0 2px 38px;color:var(--mute);font-size:13px}
+.leg button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:14px;padding:4px 10px;font-size:13px}
+.leg button.taxi{background:#ffcf33;border-color:#ffcf33;color:#14201f;font-weight:700}
+.big{position:fixed;inset:0;z-index:1200;background:#fff;color:#000;display:flex;flex-direction:column;justify-content:center;padding:28px;font-size:34px;font-weight:800;line-height:1.35;word-break:break-all}.big[hidden]{display:none}
 .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px #0006}
 .me{width:18px;height:18px;border-radius:50%;background:#2b7cff;border:3px solid #fff;box-shadow:0 0 0 6px #2b7cff44}
 #toast{position:fixed;z-index:1000;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:#14201f;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;max-width:90vw;text-align:center}
@@ -726,6 +734,19 @@ html,body{margin:0;height:100%;font:16px/1.45 -apple-system,"Apple SD Gothic Neo
 <div id="map"></div>
 <form class="top" id="sf"><input id="q" type="search" placeholder="장소·주소 검색 또는 위도,경도" autocomplete="off"><button class="btn pri" type="submit">검색</button></form>
 <div id="results"></div>
+<div id="agent" class="agent" hidden></div>
+<div class="modal" id="mTaxi"><div class="box">
+  <h3>택시 타기</h3>
+  <div style="font-size:12px;color:var(--mute)">목적지</div>
+  <div id="txName" style="font-weight:700;margin:2px 0 6px"></div>
+  <div id="txAddr" style="font-size:20px;font-weight:700;line-height:1.35;word-break:break-all;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"></div>
+  <div class="row"><button class="btn pri" id="txDidi" style="flex:1 1 100%">주소 복사하고 디디 열기</button></div>
+  <p class="coord" style="margin:8px 2px 0">디디가 열리면 출발지는 현재 위치로 자동으로 잡혀요. 목적지 칸을 길게 눌러 <b>붙여넣기</b>만 하면 돼요.</p>
+  <div class="row"><button class="btn" id="txAmap">가오더로 열기 (목적지 자동)</button><button class="btn" id="txShow">기사님께 보여주기</button></div>
+  <div class="row"><button class="btn" data-close>닫기</button></div>
+</div></div>
+<div id="bigAddr" class="big" hidden><div id="bigTxt"></div><div style="font-size:15px;opacity:.7;margin-top:18px">请送我到这个地址，谢谢 · 화면을 누르면 닫혀요</div></div>
+
 <div class="side">
   <button class="btn" id="bLayer" title="지도 종류">🗺</button>
   <button class="btn" id="bMe" title="내 위치">◎</button>
@@ -802,25 +823,25 @@ let S={places:[],cats:DEF_CATS.slice(),layer:'',view:null};
 try{const d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.places))S=Object.assign(S,d)}catch(e){}
 const DAYS=['12/8(화)','12/9(수)','12/10(목)'];
 const SEED=[
-['12/8(화)','09:30','상하이 홍차오공항','기타','上海虹桥国际机场','입국 수속',31.1940,121.3270],
-['12/8(화)','11:30~14:00','로맨틱 릴리 네일','쇼핑','上海市黄浦区汉口路643号百米香榭3楼337室','네일 시술 · 예약. 공항에서 택시 약 1시간',31.2342,121.4778],
-['12/8(화)','14:00~14:15','홀리데이 인 난징루 보행가 (假日酒店)','숙소','上海市黄浦区九江路595号','네일샵에서 도보 · 짐 보관 (체크인 15시부터)',31.2350,121.4772],
-['12/8(화)','14:45~15:20','푸춘 샤오룽 (富春小笼)','맛집','上海市徐汇区建国西路652号','딤섬 1~2종. 호텔에서 택시 약 30분. 15:20~16:45 근처 카페 휴식',31.2068,121.4455],
-['12/8(화)','17:00~18:00','제시 레스토랑 (老吉士酒家)','맛집','上海市徐汇区天平路41号','예약 완료 · 2명',31.2066,121.4381],
-['12/8(화)','18:30~19:00','플라워노즈 (花知晓) 플래그십','쇼핑','上海市黄浦区淮海中路520号','',31.2226,121.4720],
-['12/8(화)','19:30','진링동루 페리 선착장 (金陵东路渡口)','관광','上海市黄浦区中山东一路127号','황푸강 2위안 야경 페리 탑승',31.2336,121.4935],
-['12/8(화)','~20:00','둥창루 페리 선착장 (东昌路渡口)','관광','上海市浦东新区东昌路1号','푸동 쪽 하선 → 택시로 치이카와',31.2353,121.5003],
-['12/8(화)','20:30~21:00','치이카와 상하이 플래그십','쇼핑','上海市黄浦区南京东路139号','21:00 호텔까지 도보 약 15분',31.2404,121.4866],
-['12/9(수)','08:30~17:00','상하이 디즈니랜드','관광','上海市浦东新区黄赵路310号','호텔에서 택시 약 50~70분 · 점심은 파크 내부',31.1434,121.6580],
-['12/9(수)','18:30~19:30','헌지우이치엔 양꼬치 윈난난루점','맛집','上海市黄浦区云南南路180号','위챗 미니프로그램으로 원격 줄서기·예약 가능',31.2290,121.4796],
-['12/10(목)','10:00','상하이 신천지','관광','上海市黄浦区太仓路181弄','체크아웃 후 짐 동반',31.2215,121.4748],
-['12/10(목)','~11:10','대한민국 임시정부 유적지','관광','上海市黄浦区马当路306弄4号','짐 보관 가능 여부 확인',31.2187,121.4745],
-['12/10(목)','12:40~14:00','상하이 푸동국제공항','기타','上海浦东国际机场','택시 약 60~90분 · 출국 준비',31.1443,121.8083]
+['12/8(화)','09:30','상하이 홍차오공항','기타','上海虹桥国际机场','입국 수속',31.196100,121.321700,''],
+['12/8(화)','11:30~14:00','로맨틱 릴리 네일','쇼핑','上海市黄浦区汉口路643号百米香榭3楼337室','네일 시술 · 예약. 공항에서 택시 약 1시간',31.235118,121.475319,'taxi'],
+['12/8(화)','14:00~14:15','홀리데이 인 난징루 보행가 (假日酒店)','숙소','上海市黄浦区九江路595号','네일샵에서 도보 · 짐 보관 (체크인 15시부터)',31.236318,121.475119,'walk'],
+['12/8(화)','14:45~15:20','푸춘 샤오룽 (富春小笼)','맛집','上海市徐汇区建国西路652号','딤섬 1~2종. 호텔에서 택시 약 30분. 15:20~16:45 근처 카페 휴식',31.207200,121.447500,'taxi'],
+['12/8(화)','17:00~18:00','제시 레스토랑 (老吉士酒家)','맛집','上海市徐汇区天平路41号','예약 완료 · 2명',31.206600,121.439500,'walk'],
+['12/8(화)','18:30~19:00','플라워노즈 (花知晓) 플래그십','쇼핑','上海市黄浦区淮海中路520号','',31.221800,121.469800,'taxi'],
+['12/8(화)','19:30','진링동루 페리 선착장 (金陵东路渡口)','관광','上海市黄浦区中山东一路127号','황푸강 2위안 야경 페리 탑승',31.234486,121.488762,'taxi'],
+['12/8(화)','~20:00','둥창루 페리 선착장 (东昌路渡口)','관광','上海市浦东新区东昌路1号','푸동 쪽 하선 → 택시로 치이카와',31.234700,121.498500,'ferry'],
+['12/8(화)','20:30~21:00','치이카와 상하이 플래그십','쇼핑','上海市黄浦区南京东路139号','21:00 호텔까지 도보 약 15분',31.240000,121.484800,'taxi'],
+['12/9(수)','08:30~17:00','상하이 디즈니랜드','관광','上海市浦东新区黄赵路310号','호텔에서 택시 약 50~70분 · 점심은 파크 내부',31.143400,121.658000,'taxi'],
+['12/9(수)','18:30~19:30','헌지우이치엔 양꼬치 윈난난루점','맛집','上海市黄浦区云南南路180号','위챗 미니프로그램으로 원격 줄서기·예약 가능',31.228700,121.477800,'taxi'],
+['12/10(목)','10:00','상하이 신천지','관광','上海市黄浦区太仓路181弄','체크아웃 후 짐 동반',31.220000,121.473200,'taxi'],
+['12/10(목)','~11:10','대한민국 임시정부 유적지','관광','上海市黄浦区马当路306弄4号','짐 보관 가능 여부 확인',31.217200,121.474600,'walk'],
+['12/10(목)','12:40~14:00','상하이 푸동국제공항','기타','上海浦东国际机场','택시 약 60~90분 · 출국 준비',31.143300,121.805300,'taxi']
 ];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('저장 공간을 쓸 수 없어요. 백업을 받아두세요.')}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-if(S.seeded!=='sh2'){S.seeded='sh2';S.places=S.places.filter(p=>!/^sh\d+$/.test(p.id));SEED.forEach((r,i)=>S.places.push({id:'sh'+i,day:r[0],time:r[1],name:r[2],cat:r[3],addr:r[4],memo:r[5],lat:r[6],lng:r[7],ord:i,t:Date.now()-i}));S.layer='amap';S.view={lat:31.225,lng:121.48,z:12};S.filter='d:'+DAYS[0];try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+if(S.seeded!=='sh4'){S.seeded='sh4';S.places=S.places.filter(p=>!/^sh\d+$/.test(p.id));SEED.forEach((r,i)=>S.places.push({id:'sh'+i,day:r[0],time:r[1],name:r[2],cat:r[3],addr:r[4],memo:r[5],lat:r[6],lng:r[7],move:r[8],ord:i,t:Date.now()-i}));S.layer='amap';S.view={lat:31.225,lng:121.48,z:12};S.filter='d:'+DAYS[0];try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 const toast=(m,ms=2500)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',ms)};
 const catColor=c=>COLORS[Math.max(0,S.cats.indexOf(c))%COLORS.length];
 
@@ -872,12 +893,13 @@ function drawList(){
   $('chips').innerHTML=dayChips+['전체',...S.cats].map(c=>`<button class="chip${c===filter?' on':''}" data-c="${esc(c)}">${esc(c)}${c==='전체'?'':' '+S.places.filter(p=>p.cat===c).length}</button>`).join('');
   const arr=isDay?dayList(filter.slice(2)):S.places.filter(inView).slice().sort((a,b)=>b.t-a.t);
   $('cnt').textContent=isDay?`${filter.slice(2)} 일정 ${arr.length}곳`:`내 장소 ${S.places.length}곳`;
-  $('list').innerHTML=arr.length?arr.map((p,i)=>`<div class="it" data-id="${esc(p.id)}">${isDay?`<span class="num" style="background:${catColor(p.cat)};flex:none">${i+1}</span>`:`<span class="dot" style="background:${catColor(p.cat)}"></span>`}<div style="flex:1;min-width:0">${p.time?`<span class="tm">${esc(p.time)}</span> `:''}<b style="display:inline">${esc(p.name)}</b><small style="display:block">${isDay?'':esc(p.cat)+(p.memo?' · ':'')}${esc((p.addr||'')+(p.addr&&p.memo?' · ':'')+(p.memo||'')).slice(0,80)}</small></div></div>`).join('')
+  $('list').innerHTML=arr.length?arr.map((p,i)=>(isDay&&i>0&&p.move?legHtml(p):'')+`<div class="it" data-id="${esc(p.id)}">${isDay?`<span class="num" style="background:${catColor(p.cat)};flex:none">${i+1}</span>`:`<span class="dot" style="background:${catColor(p.cat)}"></span>`}<div style="flex:1;min-width:0">${p.time?`<span class="tm">${esc(p.time)}</span> `:''}<b style="display:inline">${esc(p.name)}</b><small style="display:block">${isDay?'':esc(p.cat)+(p.memo?' · ':'')}${esc((p.addr||'')+(p.addr&&p.memo?' · ':'')+(p.memo||'')).slice(0,80)}</small></div></div>`).join('')
     :`<div class="empty">아직 저장한 곳이 없어요. 지도를 길게 누르거나 ＋ 버튼으로 지도 중앙을 저장하세요.</div>`;
 }
 $('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.c;drawPins();fitView()};
 function fitView(){const a=S.places.filter(inView);if(a.length>1)map.fitBounds(L.latLngBounds(a.map(p=>toV(p.lat,p.lng))),{paddingTopLeft:[40,80],paddingBottomRight:[60,140]});else if(a.length===1)map.setView(toV(a[0].lat,a[0].lng),16)}
-$('list').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const p=S.places.find(x=>x.id===it.dataset.id);if(!p)return;map.setView(toV(p.lat,p.lng),Math.max(map.getZoom(),16));setSheet('min');openEdit(p)};
+$('list').onclick=e=>{const lb=e.target.closest('[data-taxi]');if(lb){const q=S.places.find(x=>x.id===lb.dataset.taxi);if(q)openTaxi(q);return}
+const it=e.target.closest('.it');if(!it)return;const p=S.places.find(x=>x.id===it.dataset.id);if(!p)return;map.setView(toV(p.lat,p.lng),Math.max(map.getZoom(),16));setSheet('min');openEdit(p)};
 /* 아래 패널: 잡고 끌어올리면 반/전체 화면 */
 const sh=$('sheet'),hd=$('handle');let sheetState='min';
 function sheetH(st){const top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0;return st==='full'?innerHeight-top-12:st==='mid'?Math.round(innerHeight*.52):132}
@@ -1001,7 +1023,7 @@ $('fImp').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.places))throw 0;
     const ids=new Set(S.places.map(p=>p.id));let n=0;
-    d.places.forEach(p=>{if(typeof p.lat==='number'&&typeof p.lng==='number'&&!ids.has(p.id)){S.places.push({id:String(p.id||Date.now()+Math.random()),name:String(p.name||'장소'),cat:String(p.cat||'기타'),memo:String(p.memo||''),addr:String(p.addr||''),day:String(p.day||''),time:String(p.time||''),ord:p.ord,lat:p.lat,lng:p.lng,t:p.t||Date.now()});n++}});
+    d.places.forEach(p=>{if(typeof p.lat==='number'&&typeof p.lng==='number'&&!ids.has(p.id)){S.places.push({id:String(p.id||Date.now()+Math.random()),name:String(p.name||'장소'),cat:String(p.cat||'기타'),memo:String(p.memo||''),move:String(p.move||''),addr:String(p.addr||''),day:String(p.day||''),time:String(p.time||''),ord:p.ord,lat:p.lat,lng:p.lng,t:p.t||Date.now()});n++}});
     (d.cats||[]).forEach(c=>{if(!S.cats.includes(c))S.cats.push(String(c))});
     S.places.forEach(p=>{if(!S.cats.includes(p.cat))S.cats.push(p.cat)});
     save();drawPins();closeM();toast(`${n}곳을 불러왔어요`);
@@ -1015,6 +1037,42 @@ $('bCats').onclick=()=>{const c=$('catsIn').value.split(',').map(s=>s.trim()).fi
 let tErr=0,tOk=0;
 function watchTiles(t){t.on('tileerror',()=>{tErr++;if(tErr===6&&tOk===0)toast('지도 그림을 불러오지 못했어요. 🗺 버튼으로 다른 지도를 골라보세요. 앱 안 미리보기가 아니라 Chrome·Safari 같은 브라우저에서 열어야 해요.',7000)});t.on('tileload',()=>tOk++)}
 watchTiles(tile);
+/* ---------- 여행 도우미 (다음 일정·택시) ---------- */
+const MV={taxi:'🚕 택시',walk:'🚶 도보',ferry:'⛴ 페리'};
+function legHtml(p){return `<div class="leg">${MV[p.move]||esc(p.move)}${p.move==='taxi'?` <button class="taxi" data-taxi="${esc(p.id)}">디디 부르기</button>`:''}</div>`}
+const hotel=()=>S.places.find(p=>p.cat==='숙소');
+function openTaxi(p){window._tx=p;$('txName').textContent=p.name;$('txAddr').textContent=p.addr||`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;$('mTaxi').classList.add('on')}
+function copyNow(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);return true}}catch(e){}
+  const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+$('txDidi').onclick=()=>{const p=window._tx;if(!p)return;copyNow(p.addr||p.name);toast('주소를 복사했어요. 디디 목적지 칸에 붙여넣으세요',4000);
+  const t0=Date.now();setTimeout(()=>{if(document.visibilityState==='visible'&&Date.now()-t0<2600)toast('디디 앱이 안 열리면 앱스토어에서 "DiDi"(중국 본토용)를 설치하거나 알리페이·위챗 안의 디디를 쓰세요. 주소는 이미 복사돼 있어요.',7000)},2000);
+  location.href='diditaxi://'};
+$('txAmap').onclick=()=>{const p=window._tx;if(!p)return;const g=w2g(p.lat,p.lng);window.open(`https://uri.amap.com/navigation?to=${g[1].toFixed(6)},${g[0].toFixed(6)},${encodeURIComponent(p.name)}&mode=car&callnative=1`,'_blank')};
+$('txShow').onclick=()=>{const p=window._tx;if(!p)return;closeM();$('bigTxt').textContent=p.addr||p.name;$('bigAddr').hidden=false};
+$('bigAddr').onclick=()=>{$('bigAddr').hidden=true};
+const DATE={'12/8(화)':'2026-12-08','12/9(수)':'2026-12-09','12/10(목)':'2026-12-10'};
+function shNow(){const f=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const o={};f.forEach(x=>o[x.type]=x.value);return{date:`${o.year}-${o.month}-${o.day}`,min:+o.hour*60+ +o.minute}}
+const tmin=t=>{const m=String(t||'').match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:null};
+let agentOff='';
+function agentTick(){
+  const el=$('agent'),n=shNow();let html='';
+  const day=Object.keys(DATE).find(d=>DATE[d]===n.date);
+  if(day&&agentOff!==n.date){
+    const L=dayList(day),nx=L.find(p=>(tmin(p.time)??0)>n.min);
+    if(nx){const wait=tmin(nx.time)-n.min,soon=nx.move==='taxi'&&wait<=60;
+      html=`<div class="tx"><small>다음 일정 · ${wait<60?wait+'분 뒤':Math.floor(wait/60)+'시간 '+(wait%60)+'분 뒤'}</small><br><b>${esc(nx.time)} ${esc(nx.name)}</b>${nx.move?`<br><small>${MV[nx.move]||''}로 이동${soon?' · 지금 부르면 딱 좋아요':''}</small>`:''}</div>`+
+        (nx.move==='taxi'?`<button data-taxi="${esc(nx.id)}">🚕 디디</button>`:`<button data-go="${esc(nx.id)}">보기</button>`)+`<button class="x" data-off>✕</button>`}
+    else{const h=hotel();if(h)html=`<div class="tx"><small>오늘 일정 끝!</small><br><b>숙소로 돌아가기</b></div><button data-taxi="${esc(h.id)}">🚕 디디</button><button class="x" data-off>✕</button>`}
+  }else if(!day&&n.date<'2026-12-08'&&agentOff!=='pre'){
+    const dd=Math.round((Date.parse('2026-12-08')-Date.parse(n.date))/864e5);
+    html=`<div class="tx"><small>상하이 여행까지 D-${dd}</small><br><b>첫 일정: 12/8 09:30 홍차오공항 도착</b><br><small>디디 앱(중국 본토용)과 결제 수단을 미리 설정해 두세요</small></div><button class="x" data-off="pre">✕</button>`}
+  el.innerHTML=html;el.hidden=!html;
+}
+$('agent').onclick=e=>{const t=e.target.closest('[data-taxi]'),g=e.target.closest('[data-go]'),o=e.target.closest('[data-off]');
+  if(t){const p=S.places.find(x=>x.id===t.dataset.taxi);if(p)openTaxi(p)}
+  else if(g){const p=S.places.find(x=>x.id===g.dataset.go);if(p){map.setView(toV(p.lat,p.lng),16);openEdit(p)}}
+  else if(o){agentOff=o.dataset.off||shNow().date;agentTick()}};
+agentTick();setInterval(agentTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)agentTick()});
 drawPins();if(filter.startsWith('d:'))fitView();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
